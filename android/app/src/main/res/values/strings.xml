@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Harbour Tycoon</string>
+    <string name="title_activity_main">Harbour Tycoon</string>
+    <string name="package_name">com.politecarrot.harbourtycoon</string>
+    <string name="custom_url_scheme">com.politecarrot.harbourtycoon</string>
+</resources>

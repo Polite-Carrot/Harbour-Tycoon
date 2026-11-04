@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "453832496982",
+    "project_id": "harbour-tycoon",
+    "storage_bucket": "harbour-tycoon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:453832496982:android:3e72ab4c152791932fa8f7",
+        "android_client_info": {
+          "package_name": "com.politecarrot.harbourtycoon"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-xcqw0wDwavLwAogkru1fMW542T1S6ww"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

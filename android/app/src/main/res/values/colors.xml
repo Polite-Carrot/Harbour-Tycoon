@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The harbour's sky blue (theme.bg in src/ui/theme.ts). -->
+    <color name="harbour_background">#E3F4FF</color>
+</resources>

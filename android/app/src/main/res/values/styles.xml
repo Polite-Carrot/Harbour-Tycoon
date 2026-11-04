@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <!-- Where Android draws the system bars itself (Android 14 and
+             earlier), they take the harbour's sky blue with dark icons, so
+             they read as part of the game. On Android 15+ the game is drawn
+             under them instead (Capacitor's SystemBars; see MainActivity.java). -->
+        <item name="android:windowBackground">@color/harbour_background</item>
+        <item name="android:statusBarColor">@color/harbour_background</item>
+        <item name="android:navigationBarColor">@color/harbour_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+    </style>
+
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ shows the app icon on this while the app starts,
+             running straight into the Polite Carrot intro on black. -->
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+    </style>
+</resources>

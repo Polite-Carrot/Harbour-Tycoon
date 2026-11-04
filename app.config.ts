@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   android: {
     package: 'com.politecarrot.harbourtycoon',
     adaptiveIcon: {
-      backgroundColor: '#1a88e8',
+      backgroundColor: '#2f9df5',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
     },

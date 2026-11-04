@@ -14,10 +14,19 @@
     "balance": "tsx scripts/balance-report.ts",
     "build:web": "expo export --platform web --output-dir dist",
     "models:export": "tsx scripts/export-models.ts",
-    "publish:web": "node scripts/publish-web.mjs"
+    "publish:web": "node scripts/publish-web.mjs",
+    "web:sync": "node scripts/sync-web.mjs",
+    "sync": "cap sync"
   },
   "dependencies": {
+    "@capacitor-firebase/analytics": "^8.5.1",
+    "@capacitor/android": "^8.5.0",
+    "@capacitor/cli": "^8.5.0",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/ios": "^8.5.0",
+    "@capacitor/local-notifications": "^8.3.1",
     "@expo/metro-runtime": "~57.0.13",
+    "@politecarrot/capacitor-unity-ads": "github:Polite-Carrot/polite-carrot-unity-ads#96f31aa21ee8cd5e966797b37c438540c092f444",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "expo": "~57.0.16",
     "expo-asset": "~57.0.14",

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch screen before Android 12 (newer versions show the app icon on
+     the launch theme's black splash background): the carrot centred on black
+     at its own size, rather than a full-screen picture the window would
+     stretch out of proportion. Images: scripts/make-app-icons.py. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/black" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
+</layer-list>

@@ -1,15 +1,35 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { PRIVACY_POLICY_URL, answerFirstLaunch, setPersonalizedAds, type PrivacyView } from '../privacy/privacy';
+import {
+  PRIVACY_POLICY_URL,
+  answerFirstLaunch,
+  setPersonalizedAds,
+  setUsageData,
+  type PrivacyView,
+} from '../privacy/privacy';
 import { theme } from './theme';
+
+const USAGE_DATA_NOTE = 'Which ports and features people reach, so we can tune the game. Off unless you turn it on.';
 
 /**
  * "Before you start": shown once, on first launch, before the tutorial.
- * Continue brings up Apple's tracking prompt on iOS (privacy.ts). The same
- * set-up as Color Sort.
+ * In the apps it has one switch, "Send usage data", off by default. Continue
+ * brings up Apple's tracking prompt on iOS (privacy.ts), then `onAnswered`
+ * runs (the notification prompt follows it, never alongside). The same set-up
+ * as Color Sort.
  */
-export function FirstLaunchPrivacy({ privacy }: { privacy: PrivacyView }) {
+export function FirstLaunchPrivacy({
+  privacy,
+  reminders = false,
+  onAnswered,
+}: {
+  privacy: PrivacyView;
+  /** The app can send the daily bonus reminder. */
+  reminders?: boolean;
+  onAnswered?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
+  const [usageData, setUsage] = useState(false);
   if (!privacy.ready || privacy.answered) return null;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => undefined}>
@@ -20,10 +40,19 @@ export function FirstLaunchPrivacy({ privacy }: { privacy: PrivacyView }) {
           <Text style={styles.line}>
             Harbour Tycoon is free. Ads only play when you choose to watch one for a reward.
           </Text>
+          {privacy.asksUsageData && (
+            <SwitchRow title="Send usage data" note={USAGE_DATA_NOTE} on={usageData} onPress={() => setUsage(!usageData)} />
+          )}
           {privacy.asksTracking && (
             <Text style={styles.line}>
               Next, iOS will ask whether the game may use your device's advertising ID. If you allow it, the ads
               you choose to watch can be matched to your interests. If not, they still play, just generic ones.
+            </Text>
+          )}
+          {reminders && (
+            <Text style={styles.line}>
+              The game can also send one reminder a day, at 6pm, when your daily bonus is ready. Turn it off any time in
+              Settings.
             </Text>
           )}
           <Text style={styles.note}>You can change this at any time in Settings → Privacy & Data.</Text>
@@ -31,8 +60,9 @@ export function FirstLaunchPrivacy({ privacy }: { privacy: PrivacyView }) {
             disabled={busy}
             onPress={async () => {
               setBusy(true);
-              await answerFirstLaunch();
+              await answerFirstLaunch({ analytics: usageData });
               setBusy(false);
+              onAnswered?.();
             }}
             style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             accessibilityRole="button"
@@ -56,28 +86,31 @@ export function PrivacyDataModal({ privacy, visible, onClose }: { privacy: Priva
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title}>Privacy & Data</Text>
-          <Pressable
-            style={styles.row}
+          {privacy.asksUsageData && (
+            <SwitchRow
+              title="Send usage data"
+              note={USAGE_DATA_NOTE}
+              on={privacy.analytics}
+              onPress={() => setUsageData(!privacy.analytics)}
+            />
+          )}
+          <SwitchRow
+            title="Personalised ads"
+            note="Ads matched to your interests. Left off, ads still appear but are generic."
+            on={on}
             onPress={() => void setPersonalizedAds(!on)}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: on }}
-            accessibilityLabel="Personalised ads"
-          >
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Personalised ads</Text>
-              <Text style={styles.rowNote}>Ads matched to your interests. Left off, ads still appear but are generic.</Text>
-            </View>
-            <View style={[styles.track, on && styles.trackOn]}>
-              <View style={[styles.knob, on && styles.knobOn]} />
-            </View>
-          </Pressable>
+          />
           {blocked && (
             <Text style={styles.warn}>
               Tracking is turned off for Harbour Tycoon in iOS Settings, so ads stay generic. To change that, go to
               Settings → Privacy & Security → Tracking.
             </Text>
           )}
-          <Text style={styles.note}>The game collects no analytics and has no account. Your progress stays on this device.</Text>
+          <Text style={styles.note}>
+            {privacy.asksUsageData
+              ? 'Usage data is only sent while that switch is on. There is no account, and your progress stays on this device.'
+              : 'The game collects no analytics and has no account. Your progress stays on this device.'}
+          </Text>
           <Pressable onPress={onClose} style={({ pressed }) => [styles.primary, pressed && styles.pressed]} accessibilityRole="button">
             <Text style={styles.primaryText}>Done</Text>
           </Pressable>
@@ -85,6 +118,26 @@ export function PrivacyDataModal({ privacy, visible, onClose }: { privacy: Priva
         </View>
       </View>
     </Modal>
+  );
+}
+
+function SwitchRow({ title, note, on, onPress }: { title: string; note: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      style={styles.row}
+      onPress={onPress}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={title}
+    >
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowNote}>{note}</Text>
+      </View>
+      <View style={[styles.track, on && styles.trackOn]}>
+        <View style={[styles.knob, on && styles.knobOn]} />
+      </View>
+    </Pressable>
   );
 }
 

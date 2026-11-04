@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BALANCE, type LegacyId, type ManagerId, type ResearchId, type UpgradeId } from '../config/balance';
 import { play, type SoundName } from '../audio/sound';
+import { track } from '../analytics/track';
 import { buyLegacy } from '../sim/empire';
 import { hireManager } from '../sim/managers';
 import { finishResearch, speedUpResearch, startResearch } from '../sim/research';
@@ -198,6 +199,7 @@ export function useGame() {
   const buyNewPort = useCallback(() => {
     act((s) => {
       const r = buyPort(s);
+      if (r.bought) track('port_bought', { ports: r.state.ports.length });
       return { state: r.state, changed: r.bought };
     }, 'clank');
   }, [act]);
@@ -215,6 +217,7 @@ export function useGame() {
   const sell = useCallback(() => {
     act((s) => {
       const r = sellCompany(s, Date.now());
+      if (r.stars > 0) track('company_sold', { stars: r.stars, ports: s.ports.length });
       return { state: r.state, changed: r.stars > 0 };
     }, 'fanfare');
   }, [act]);
@@ -222,6 +225,7 @@ export function useGame() {
   const claimDailyLogin = useCallback(() => {
     act((s) => {
       const r = claimLogin(s, today(), Date.now());
+      if (r.reward) track('daily_bonus', { streak: r.state.daily.streak });
       return { state: r.state, changed: !!r.reward };
     }, 'cash');
   }, [act]);

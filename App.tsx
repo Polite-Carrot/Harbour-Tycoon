@@ -35,6 +35,9 @@ import { PortView } from './src/ui/port/PortView';
 import { theme } from './src/ui/theme';
 import { PanelHandle } from './src/ui/PanelHandle';
 import { usePanelOpen } from './src/state/usePanelOpen';
+import { useReminders } from './src/notifications/useReminders';
+import { setStatusBarIcons } from './src/native/systemBars';
+import { track } from './src/analytics/track';
 
 export default function App() {
   const {
@@ -70,6 +73,8 @@ export default function App() {
   useEffect(() => {
     void startSound();
   }, []);
+  // Light icons over the black intro, dark over the harbour (the Capacitor apps).
+  useEffect(() => setStatusBarIcons(booted ? 'dark' : 'light'), [booted]);
   const [warpOpen, setWarpOpen] = useState(false);
   const [warpBusy, setWarpBusy] = useState(false);
   const [warpCollected, setWarpCollected] = useState<number | null>(null);
@@ -79,6 +84,7 @@ export default function App() {
     setWarpBusy(true);
     const rewarded = await ad.show();
     setWarpBusy(false);
+    track('rewarded_ad', { placement: 'time_warp', rewarded });
     if (!rewarded) return;
     const paid = warp();
     if (paid > 0) {
@@ -93,6 +99,7 @@ export default function App() {
     setEventAdBusy(true);
     const rewarded = await ad.show();
     setEventAdBusy(false);
+    track('rewarded_ad', { placement: 'event', rewarded });
     if (rewarded) collectEvent({ ad: true, tappedAt });
   };
   const [offlineAdBusy, setOfflineAdBusy] = useState(false);
@@ -100,6 +107,7 @@ export default function App() {
     setOfflineAdBusy(true);
     const rewarded = await ad.show();
     setOfflineAdBusy(false);
+    track('rewarded_ad', { placement: 'offline', rewarded });
     // Closing the ad early keeps the popup, so the player can still collect.
     if (rewarded) boostOfflineReport();
   };
@@ -108,6 +116,7 @@ export default function App() {
     setLabAdBusy(true);
     const rewarded = await ad.show();
     setLabAdBusy(false);
+    track('rewarded_ad', { placement: 'research', rewarded });
     if (rewarded) speedUpLab();
   };
   const [researchOpen, setResearchOpen] = useState(false);
@@ -118,6 +127,14 @@ export default function App() {
   const [quantity, setQuantity] = useState<BuyQuantity>(1);
   const [panelOpen, togglePanel] = usePanelOpen();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Daily bonus reminders (the apps only). A tapped reminder opens the daily screen.
+  const reminder = useReminders(
+    state ? { lastLoginDay: state.daily.lastLoginDay, streak: state.daily.streak } : null,
+    () => {
+      setSettingsOpen(false);
+      setDailyOpen(true);
+    },
+  );
 
   const view = useMemo(() => {
     if (!state) return null;
@@ -165,6 +182,7 @@ export default function App() {
     if (!state) return;
     const next = state.tutorial.step + 1;
     play('tap');
+    if (next >= TUTORIAL.length) track('tutorial_complete');
     setTutorial(next, next >= TUTORIAL.length);
   };
 
@@ -210,13 +228,21 @@ export default function App() {
           onWatchAd={watchForEventBonus}
         />
         <TimeWarpButton state={state} day={today()} now={Date.now()} onPress={() => setWarpOpen(true)} />
-        <SettingsButton onPress={() => setSettingsOpen(true)} />
+        <SettingsButton
+          onPress={() => {
+            setSettingsOpen(true);
+            reminder.checkPermission();
+          }}
+        />
         {booted && !offlineReport && privacy.answered && (
           <TutorialCard
             state={state}
             panelOpen={panelOpen}
             onNext={nextTutorial}
-            onSkip={() => setTutorial(state.tutorial.step, true)}
+            onSkip={() => {
+              track('tutorial_skipped', { step: state.tutorial.step });
+              setTutorial(state.tutorial.step, true);
+            }}
           />
         )}
       </View>
@@ -277,6 +303,7 @@ export default function App() {
           setSettingsOpen(false);
           setPrivacyOpen(true);
         }}
+        reminder={reminder.available ? { ...reminder, onToggle: () => void reminder.toggle() } : null}
       />
       <PrivacyDataModal privacy={privacy} visible={privacyOpen} onClose={() => setPrivacyOpen(false)} />
 
@@ -345,7 +372,13 @@ export default function App() {
         onWatchAd={watchForOfflineBonus}
       />
       {/* Last, so on first launch it sits over everything, the offline popup included. */}
-      {booted && <FirstLaunchPrivacy privacy={privacy} />}
+      {booted && (
+        <FirstLaunchPrivacy
+          privacy={privacy}
+          reminders={reminder.available}
+          onAnswered={() => void reminder.askFirstRun()}
+        />
+      )}
       <StatusBar style={booted ? 'dark' : 'light'} />
       {boot}
     </SafeAreaView>

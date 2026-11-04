@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { UnityAds } from '../../modules/unity-ads';
 import { UNITY_ADS, UNITY_TEST_MODE, type UnityAdsApp } from './config';
-import { consentGranted, loadPrivacy, onPrivacyChange } from '../privacy/privacy';
+import { createCapacitorRewarded, type RewardedProvider } from './capacitorRewarded';
+import { capacitorUnity } from './unity';
+import { consentGranted, loadPrivacy, onPrivacyChange, privacyAnswered } from '../privacy/privacy';
 
 /**
  * Rewarded ads, behind one small interface so the ad network can be swapped
@@ -12,11 +14,14 @@ import { consentGranted, loadPrivacy, onPrivacyChange } from '../privacy/privacy
  * earned the reward; closing early resolves `false`. The game pays out only
  * on `true`.
  *
- * In the iOS and Android apps this is Unity Ads (modules/unity-ads, IDs in
- * ./config.ts): the SDK starts at launch, keeps one ad loaded, and loads the
- * next as soon as one has played. On the web, in Expo Go, and on a platform
- * with no Unity app set up yet, it is a stand-in TEST AD: a countdown
- * screen, clearly labelled, that never contacts an ad network.
+ * In the iOS and Android apps this is Unity Ads (IDs in ./config.ts): the
+ * SDK starts at launch, keeps one ad loaded, and loads the next as soon as
+ * one has played. The Capacitor apps reach it through the shared Polite
+ * Carrot plugin (./unity.ts, ./capacitorRewarded.ts), and only once the
+ * first-launch privacy question is answered; an Expo build would use the
+ * local Expo module (modules/unity-ads). On the website, in Expo Go, and on
+ * a platform with no Unity app set up yet, it is a stand-in TEST AD: a
+ * countdown screen, clearly labelled, that never contacts an ad network.
  */
 
 /** How long the stand-in ad runs before it can be closed with a reward. */
@@ -69,11 +74,6 @@ function prepareUnity(): Promise<boolean> {
 
 async function showUnity(): Promise<boolean> {
   if (!unity) return false;
-  const loaded = await prepareUnity();
-  if (!loaded) {
-    Alert.alert('No ad right now', 'There is no ad ready to watch. Try again in a minute.');
-    return false;
-  }
   unityReady = null;
   try {
     return (await unity.sdk.show(unity.app.rewarded)) === 'completed';
@@ -85,6 +85,36 @@ async function showUnity(): Promise<boolean> {
   }
 }
 
+const capacitor = capacitorUnity
+  ? createCapacitorRewarded(capacitorUnity, () => loadPrivacy().then(privacyAnswered))
+  : null;
+if (capacitor) {
+  // Answering the first-launch question, or changing a choice, lines up an
+  // ad under the new consent (the plugin drops one loaded under the old).
+  onPrivacyChange(() => void capacitor.prepare());
+}
+
+/** The real ad network in this build, if there is one. */
+const network: RewardedProvider | null = unity ? { prepare: prepareUnity, show: showUnity } : capacitor;
+
+/** react-native-web's Alert does nothing, so the apps' web view gets a plain alert. */
+function tell(title: string, message: string) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(`${title}\n\n${message}`);
+    return;
+  }
+  Alert.alert(title, message);
+}
+
+async function showNetwork(provider: RewardedProvider): Promise<boolean> {
+  const loaded = await provider.prepare();
+  if (!loaded) {
+    tell('No ad right now', 'There is no ad ready to watch. Try again in a minute.');
+    return false;
+  }
+  return provider.show();
+}
+
 export function useRewardedAd() {
   const [open, setOpen] = useState(false);
   const resolver = useRef<((rewarded: boolean) => void) | null>(null);
@@ -93,16 +123,16 @@ export function useRewardedAd() {
 
   // Start Unity and load the first ad at launch, so the first tap is quick.
   useEffect(() => {
-    void prepareUnity();
+    void network?.prepare();
   }, []);
 
   const show = useCallback(async (): Promise<boolean> => {
-    if (unity) {
+    if (network) {
       // Never stack two ads; a second request just fails.
       if (busy.current) return false;
       busy.current = true;
       try {
-        return await showUnity();
+        return await showNetwork(network);
       } finally {
         busy.current = false;
       }

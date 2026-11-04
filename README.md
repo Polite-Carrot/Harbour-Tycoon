@@ -309,6 +309,7 @@ npm test           # sim + balance regression tests
 npm run typecheck
 npm run balance    # economy tuning report (see below)
 npm run build:web  # static web bundle into dist/
+npm run sync       # build the game into the iOS and Android apps (see "Running on a phone")
 ```
 
 ## Ads
@@ -317,39 +318,132 @@ Every ad in the game is an optional rewarded ad (offline earnings x3, events
 x2, Time Warp, halving research time), all through one hook,
 `src/ads/rewardedAd.tsx`, which pays out only when the ad was watched to the end.
 
-In the iOS and Android apps the ads come from **Unity Ads**, through a small
-local Expo module (`modules/unity-ads`, Swift and Kotlin around Unity's SDK
-4.21). The Game ID and rewarded placement for each platform are in
-`src/ads/config.ts`:
+In the iOS and Android apps the ads come from **Unity Ads**, through the
+shared Polite Carrot Capacitor plugin (`@politecarrot/capacitor-unity-ads`, the
+same one Color Sort uses; `src/ads/unity.ts` and `src/ads/capacitorRewarded.ts`).
+The Game ID and rewarded placement for each platform are in `src/ads/config.ts`:
 
 | platform | Game ID | rewarded placement |
 |---|---|---|
 | iOS | 800406628 | BP_Rewarded_iOS |
 | Android | 800406629 | BP_Rewarded_Android |
 
-The website and Expo Go show a labelled 15-second
-test ad instead. Development builds ask Unity for test ads; release builds
-show real ones (add a phone under Monetization -> Settings -> Test device in
-the Unity dashboard to get test ads on a release build).
+Unity starts only once the first-launch privacy question is answered, then
+keeps one ad loaded and loads the next as soon as one has played. The website
+and Expo Go show a labelled 15-second test ad instead, which never contacts an
+ad network. The apps ask Unity for real ads (`testMode` is false in every
+exported build); add a phone under Monetization -> Settings -> Test device in
+the Unity dashboard to get test ads on it.
 
-**Privacy and Apple's tracking prompt** (`src/privacy/privacy.ts`, the same
-set-up as Color Sort). On first launch a "Before you start" screen links the
-privacy policy (https://politecarrot.com/privacy). Its Continue button brings up
-Apple's App Tracking Transparency prompt on iOS, and allowing it turns
-personalised ads on. Settings → Privacy & Data has a Personalised ads switch.
-Unity is told consent is granted only when that switch is on and, on iOS,
-tracking is allowed (`setUserConsent` / `setUserOptOut`). Otherwise ads still
-play, just generic ones. The prompt's wording is set in `app.config.ts`. The
-choices are kept apart from the save, so a reset never asks again.
+**Privacy, Apple's tracking prompt and usage data** (`src/privacy/privacy.ts`,
+the same set-up as Color Sort). On first launch a "Before you start" screen
+links the privacy policy (https://politecarrot.com/privacy) and, in the apps,
+has one switch, **Send usage data**, off unless the player turns it on. Its
+Continue button brings up Apple's App Tracking Transparency prompt on iOS
+(allowing it turns personalised ads on), and then the notification prompt for
+the daily reminder (below), one after the other. Settings → Privacy & Data has
+the usage data and Personalised ads switches; both apply immediately. Unity is
+told consent is granted only when Personalised ads is on and, on iOS, tracking
+is allowed (`setUserConsent` / `setUserOptOut`). Otherwise ads still play,
+just generic ones. The choices are kept apart from the save, so a reset never
+asks again.
 
-Unity's SDK is native code, so it needs a real build rather than Expo Go:
+**Analytics** (`src/analytics/track.ts`): Firebase Analytics in the apps only,
+in the `harbour-tycoon` Firebase project. Collection starts **off** natively
+(`FIREBASE_ANALYTICS_COLLECTION_ENABLED` / `firebase_analytics_collection_enabled`
+= false; never the permanent `_DEACTIVATED` flags) and is switched on only
+with usage data, with the ad-related Consent Mode grants following the
+effective ads consent. Events: `port_bought`, `company_sold`, `daily_bonus`,
+`rewarded_ad` (placement, rewarded), `tutorial_complete` / `tutorial_skipped`,
+and `daily_reminder` (on, hour, from). Every event goes through `track()`,
+which can never throw. To watch events arrive, run the app from Xcode (the
+shared scheme passes `-FIRAnalyticsDebugEnabled`) or
+`adb shell setprop debug.firebase.analytics.app com.politecarrot.harbourtycoon`,
+switch usage data on, and open Firebase → DebugView.
+
+**Daily bonus reminders** (`src/notifications/`): local notifications
+(`@capacitor/local-notifications`), so there is no push server and nothing
+leaves the phone. The next seven days are scheduled one by one at 6pm, and all
+of them are cancelled and rescheduled whenever the game opens, comes back to
+the foreground or the daily bonus is claimed. So today's reminder disappears
+once today's bonus is claimed, the streak ("Keep your N-day streak alive!")
+is quoted only on the next one to fire, and a player who stops playing hears
+from us for a week and then not again. Settings has a Daily reminder switch.
+iOS asks for notifications once per install and Android stops after two
+refusals, so after that the switch opens the phone's notification settings,
+and coming back with notifications allowed finishes switching it on. A tapped
+reminder opens the daily screen. The Android status-bar icon is the white
+anchor in `android/app/src/main/res/drawable/ic_stat_daily.xml`.
+
+## Running on a phone
+
+The iOS and Android apps are built with **Capacitor 8**, which puts the same
+web build as the website inside a native shell, as in Color Sort. That means
+the phones get the full 3D harbour.
 
 ```bash
-npx eas-cli build --platform ios --profile preview      # installable test build
-npx eas-cli build --platform ios --profile production   # for the App Store
+npm install
+npm run sync              # build the web game into www/ and copy it into both apps
+npx cap open ios          # or: npx cap open android, then run from Xcode / Android Studio
 ```
 
-The bundle ID is `com.politecarrot.harbourtycoon` on both platforms (`app.config.ts`).
+- **`npx cap sync` rebuilds the game first.** The config is
+  `capacitor.config.js` rather than `.json` because requiring it runs
+  `scripts/sync-web.mjs` (the Expo web export into `www/`), so no `cap`
+  command can copy a stale build into the apps. Commands that only read the
+  native projects (`ls`, `open`, `doctor`) skip it. `npm run web:sync`
+  rebuilds `www/` alone.
+- **The app build differs from the website in two ways** (`sync-web.mjs`): it
+  is always built for the root, and its viewport covers the whole screen
+  (`viewport-fit=cover`) so the `SafeAreaView`'s `env(safe-area-inset-*)`
+  padding keeps the game clear of the notch, the status bar and the home
+  indicator, with pinch-zoom off (the 3D harbour handles its own pinch).
+- **`ios/` and `android/` are checked in**, as Capacitor intends: they carry the
+  icons, launch screens, signing and native config. Bundle ID and package:
+  `com.politecarrot.harbourtycoon`. Plugins: Unity Ads, Firebase Analytics,
+  local notifications (`npx cap ls` lists them; run `npm install` after every
+  pull, because `cap sync` silently drops a plugin missing from `node_modules`).
+  `.npmrc` sets `allow-git=root`, which npm 12 needs to install the Unity Ads
+  plugin from its pinned GitHub commit.
+- **The Expo native set-up is still in the repo but unused**: `eas.json`,
+  `modules/unity-ads` (the old Expo module) and the iOS/Android parts of
+  `app.config.ts`. Don't run `npx expo prebuild`, `npx expo run:ios|android`
+  or `eas build`: they generate into the same `ios/` and `android/` folders.
+  `npm start` (Expo Go) and `npm run web` still work for development.
+- **Firebase config:** `ios/App/App/GoogleService-Info.plist` (registered in
+  `project.pbxproj`; a plist that is only dropped in the folder crashes at
+  launch) and `android/app/google-services.json`. `AppDelegate.swift` has no
+  `FirebaseApp.configure()`: the plugin configures Firebase itself.
+- **Icons and launch screens** all come from `assets/icon.png` (the 1024 px
+  app icon, edge to edge) and the carrot in `assets/brand/`:
+  `python3 scripts/make-app-icons.py` (needs Pillow) regenerates the iOS and
+  Android icons, the Expo adaptive-icon layers and the web favicon from them.
+  The launch screen is the Polite Carrot carrot on black, which runs straight
+  into the animated intro.
+- **iOS:** Info.plist has the tracking prompt's wording
+  (`NSUserTrackingUsageDescription`), Unity's SKAdNetwork ID and
+  `ITSAppUsesNonExemptEncryption = false`. Signing is automatic with team
+  `8FX69R495P`. Swift packages are pinned in `Package.resolved` (Firebase
+  12.18.0, as in Color Sort).
+- **If Xcode can't download a package** ("failed downloading … The network
+  connection was lost"), the network is cutting off downloads from
+  `dl.google.com`. Resolve once on another network (File → Packages → Resolve
+  Package Versions). Xcode keeps the downloads in
+  `~/Library/Caches/org.swift.swiftpm`, shared by every project on the Mac.
+  Avoid File → Packages → Reset Package Caches on the network that cuts them
+  off: it throws the downloaded packages away.
+- **Android:** the manifest adds the Advertising ID permission Unity needs and
+  removes the exact-alarm permission the notifications plugin declares
+  (reminders are inexact, and Play asks apps that keep it to justify it).
+  `MainActivity.java` pins the WebView's text scale (the layout is sized in px)
+  and stops long-press text selection; `NotificationSettingsPlugin.java` opens
+  the app's notification settings. The Gradle set-up matches Color Sort's
+  (AGP 9.3.2, Gradle 9.5.0, Build-Tools 36.1.0, the Aliyun Maven mirror ahead
+  of Google's, which drops downloads on some networks).
+- **Versions:** iOS `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in
+  `project.pbxproj` (both configurations); Android `versionName` /
+  `versionCode` in `android/app/build.gradle`. Build numbers must rise with
+  every upload.
 
 ## Playing it on GitHub Pages
 
@@ -396,7 +490,11 @@ src/sim/                Pure simulation. No React, no storage, no clock.
   prestige.ts           Reputation stars, perks, the income multiplier
   daily.ts              login streak, daily contracts, VIP visits (seeded)
   timewarp.ts           rewarded-ad Time Warp: limits and payout
-src/ads/                Rewarded-ad provider (a test ad for now)
+src/ads/                Rewarded ads: Unity Ads in the apps, a test ad elsewhere
+src/privacy/            First-launch choices, tracking prompt, consent to Unity + Firebase
+src/analytics/          Consented Firebase Analytics (apps only), track()
+src/notifications/      Daily bonus reminders (local notifications, apps only)
+src/native/             Capacitor platform helpers (which phone, status bar)
   economy.ts            cost curves, port tiers, bulk-buy maths
   policy.ts             "active player" model, shared by report + tests
   format.ts             big-number, currency and duration display
@@ -686,7 +784,8 @@ the player onto the other two tracks.
 ## Settings
 
 A gear cog sits at the top right of the scene. It opens the Harbour Office:
-lifetime stats, **Resume**, and **Reset save**.
+lifetime stats, **Resume**, and **Reset save**, with switches for music, sound
+effects and, in the apps, the **Daily reminder**, plus **Privacy & Data**.
 
 Reset is guarded by an explicit confirmation that names what is about to be
 lost — lifetime earnings, ports, upgrades bought — before anything happens.

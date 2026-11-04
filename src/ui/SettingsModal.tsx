@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { setSoundPrefs, useSoundPrefs } from '../audio/sound';
+import { REMINDER_BLOCKED } from '../notifications/useReminders';
 import { formatCount, formatDuration, formatMoney, formatNumber } from '../sim/format';
 import type { GameStats } from '../sim/stats';
 import { theme } from './theme';
@@ -13,6 +14,8 @@ interface Props {
   /** Play the first-time walkthrough again. */
   onReplayTutorial: () => void;
   onPrivacy: () => void;
+  /** The daily bonus reminder switch; the apps only. */
+  reminder?: { on: boolean; busy: boolean; blocked: boolean; onToggle: () => void } | null;
 }
 
 /**
@@ -24,7 +27,7 @@ interface Props {
  * Modal — nested modals are unreliable on react-native-web, and this keeps the
  * destructive action on its own screen where nothing else is tappable.
  */
-export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutorial, onPrivacy }: Props) {
+export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutorial, onPrivacy, reminder }: Props) {
   const [confirming, setConfirming] = useState(false);
   const sound = useSoundPrefs();
 
@@ -104,6 +107,14 @@ export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutor
               <View style={styles.toggles}>
                 <Toggle label="🎵 Music" on={sound.music} onPress={() => setSoundPrefs({ music: !sound.music })} />
                 <Toggle label="🔊 Sound effects" on={sound.effects} onPress={() => setSoundPrefs({ effects: !sound.effects })} />
+                {reminder && (
+                  <Toggle
+                    label="🔔 Daily reminder"
+                    on={reminder.on}
+                    onPress={() => !reminder.busy && reminder.onToggle()}
+                  />
+                )}
+                {reminder?.blocked && <Text style={styles.reminderNote}>{REMINDER_BLOCKED}</Text>}
                 <Pressable style={styles.toggle} onPress={onPrivacy} accessibilityRole="button" accessibilityLabel="Privacy & Data">
                   <Text style={styles.toggleLabel}>🔒 Privacy & Data</Text>
                   <Text style={styles.chevron}>›</Text>
@@ -248,6 +259,7 @@ function HoldToConfirm({ onConfirm }: { onConfirm: () => void }) {
 const Divider = () => <View style={styles.divider} />;
 
 const styles = StyleSheet.create({
+  reminderNote: { color: '#b3541e', fontSize: 12, lineHeight: 17, fontWeight: '700', paddingHorizontal: 4 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(11,61,107,0.45)',
