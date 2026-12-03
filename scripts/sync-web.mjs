@@ -23,6 +23,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import syncDependencies from './sync-dependencies.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
@@ -44,5 +45,8 @@ const app = html.replace(/<meta\s+name="viewport"[^>]*>/i, VIEWPORT);
 // Without it the game would sit under the notch on every iPhone, so fail loudly.
 if (app === html) throw new Error('sync-web: www/index.html has no viewport meta tag to replace');
 writeFileSync(page, app);
+
+// Fixes to installed native plugins that npm install undoes.
+syncDependencies();
 
 console.log('www/ built for the apps');

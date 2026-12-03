@@ -19,6 +19,7 @@
     "sync": "cap sync"
   },
   "dependencies": {
+    "@capacitor-community/in-app-review": "8.0.0",
     "@capacitor-firebase/analytics": "^8.5.1",
     "@capacitor/android": "^8.5.0",
     "@capacitor/cli": "^8.5.0",

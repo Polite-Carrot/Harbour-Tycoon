@@ -38,6 +38,7 @@ import { usePanelOpen } from './src/state/usePanelOpen';
 import { useReminders } from './src/notifications/useReminders';
 import { setStatusBarIcons } from './src/native/systemBars';
 import { track } from './src/analytics/track';
+import { useReview } from './src/review/useReview';
 
 export default function App() {
   const {
@@ -135,6 +136,25 @@ export default function App() {
       setDailyOpen(true);
     },
   );
+
+  // The stores' review pop-up (src/review): only once the harbour is calm,
+  // with no window, card, ad or tutorial step over it.
+  const adPlaying = !!ad.element || warpBusy || eventAdBusy || offlineAdBusy || labAdBusy;
+  const calm =
+    booted &&
+    privacy.answered &&
+    !!state?.tutorial.done &&
+    !offlineReport &&
+    !adPlaying &&
+    !settingsOpen &&
+    !privacyOpen &&
+    !officeOpen &&
+    !empireOpen &&
+    !researchOpen &&
+    !managersOpen &&
+    !dailyOpen &&
+    !warpOpen;
+  useReview(state, calm, adPlaying || (booted && !!offlineReport));
 
   const view = useMemo(() => {
     if (!state) return null;

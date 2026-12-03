@@ -1,0 +1,1 @@
+__d(function(g,r,i,a,m,e,d){"use strict";Object.defineProperty(e,'__esModule',{value:!0}),Object.defineProperty(e,"InAppReviewWeb",{enumerable:!0,get:function(){return n}});var t=r(d[0]);class n extends t.WebPlugin{async requestReview(){throw this.unimplemented('Not implemented on web.')}}},461,[241]);

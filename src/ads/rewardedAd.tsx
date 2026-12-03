@@ -106,13 +106,21 @@ function tell(title: string, message: string) {
   Alert.alert(title, message);
 }
 
+/** When the last ad finished (epoch ms), or 0: the review pop-up keeps clear of ads. */
+let lastAdEnded = 0;
+export const lastAdFinishedAt = () => lastAdEnded;
+
 async function showNetwork(provider: RewardedProvider): Promise<boolean> {
   const loaded = await provider.prepare();
   if (!loaded) {
     tell('No ad right now', 'There is no ad ready to watch. Try again in a minute.');
     return false;
   }
-  return provider.show();
+  try {
+    return await provider.show();
+  } finally {
+    lastAdEnded = Date.now();
+  }
 }
 
 export function useRewardedAd() {
@@ -145,6 +153,7 @@ export function useRewardedAd() {
   }, []);
 
   const finish = useCallback((rewarded: boolean) => {
+    lastAdEnded = Date.now();
     setOpen(false);
     const r = resolver.current;
     resolver.current = null;
