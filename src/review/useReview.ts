@@ -7,15 +7,18 @@ import { marksOf, milestonesBetween, type MilestoneMarks } from './milestones';
  * Wires the review pop-up (./review.ts) to the game:
  *  - `calm`: the harbour shows with nothing over it (App decides);
  *  - `otherCard`: something that is not ours is up (an ad, the offline report);
- *    its coming up cancels the pending ask, as in Color Match & Merge.
+ *    its coming up cancels the pending ask, as in Color Match & Merge;
+ *  - `onAsk`: show "Enjoying the game?" (iOS only; ./review.ts decides).
  */
-export function useReview(state: GameState | null, calm: boolean, otherCard: boolean) {
+export function useReview(state: GameState | null, calm: boolean, otherCard: boolean, onAsk: (games: number) => void) {
   const calmRef = useRef(calm);
   calmRef.current = calm;
+  const askRef = useRef(onAsk);
+  askRef.current = onAsk;
   const marks = useRef<MilestoneMarks | null>(null);
 
   useEffect(() => {
-    review.init({ isCalm: () => calmRef.current });
+    review.init({ isCalm: () => calmRef.current, onAsk: (games) => askRef.current(games) });
   }, []);
 
   // Milestones: counted from the save, so the first look (the loaded save) counts nothing.

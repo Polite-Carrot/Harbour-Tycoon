@@ -61,6 +61,7 @@ android/captures/
 android/local.properties
 *.iml
 *.keystore
+android/keystore.properties
 
 # Capacitor copies of the web build
 android/app/src/main/assets/public/

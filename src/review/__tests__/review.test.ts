@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createNewGame } from '../../sim/engine';
-import { REVIEW_CONFIG } from '../config';
+import { FEEDBACK_CONFIG, REVIEW_CONFIG } from '../config';
+import { autoId, buildRequest } from '../feedback';
 import { REVIEW_KEY, createReview, readStored } from '../review';
 import { marksOf, milestonesBetween } from '../milestones';
 import { agpMajor, patchInAppReviewGradle } from '../../../scripts/sync-dependencies.mjs';
@@ -16,14 +17,16 @@ function setup({
   platform = 'ios' as 'ios' | 'android' | null,
   calm = true,
   config = {},
-}: { stored?: object; raw?: string; platform?: 'ios' | 'android' | null; calm?: boolean; config?: Partial<typeof REVIEW_CONFIG> } = {}) {
+  ask = false,
+}: { stored?: object; raw?: string; platform?: 'ios' | 'android' | null; calm?: boolean; config?: Partial<typeof REVIEW_CONFIG>; ask?: boolean } = {}) {
   const storage = new Map<string, string>();
   if (raw !== undefined) storage.set(REVIEW_KEY, raw);
   else if (stored) storage.set(REVIEW_KEY, JSON.stringify(stored));
   let clock = Date.UTC(2026, 11, 3, 12);
   let adAt = 0;
   const calls: string[] = [];
-  const events: [string, Record<string, string>][] = [];
+  const events: [string, Record<string, unknown>][] = [];
+  const asked: number[] = [];
   const timers: ((() => void) | null)[] = [];
   const state = { calm };
   const R = createReview({
@@ -43,7 +46,7 @@ function setup({
       if (typeof id === 'number') timers[id - 1] = null;
     },
   });
-  R.init({ isCalm: () => state.calm });
+  R.init({ isCalm: () => state.calm, onAsk: ask ? (g) => void asked.push(g) : undefined });
   const settle = async () => {
     for (let k = 0; k < 3; k++) {
       const due = timers.splice(0);
@@ -58,7 +61,7 @@ function setup({
     await settle();
   };
   return {
-    R, calls, events, state, settle, finish,
+    R, calls, events, asked, state, settle, finish,
     tick: (ms: number) => void (clock += ms),
     adAt: (t: number) => void (adAt = t),
     now: () => clock,
@@ -172,6 +175,67 @@ describe('review pop-up scheduling', () => {
     const f = setup();
     await f.finish(25);
     expect(f.saved().lastAt).toBe(f.now());
+  });
+});
+
+describe('"Enjoying the game?"', () => {
+  it('iOS asks our question first; Yes calls the sheet', async () => {
+    const f = setup({ ask: true });
+    await f.finish(25);
+    expect(f.asked).toEqual([25]);
+    expect(f.calls).toHaveLength(0);
+    expect(f.saved().requests).toBe(1);
+    f.R.answer(true);
+    await f.settle();
+    expect(f.calls).toEqual(['requestReview']);
+    expect(f.events.map((e) => e[0])).toEqual(['review_ask', 'review_answer', 'review_prompt']);
+  });
+
+  it('Not really and a dismissal never call the sheet, and both count as asked', async () => {
+    for (const answer of [false, null]) {
+      const f = setup({ ask: true });
+      await f.finish(25);
+      f.R.answer(answer);
+      await f.settle();
+      expect(f.calls).toHaveLength(0);
+      f.tick(DAY);
+      await f.finish(1);
+      expect(f.asked).toHaveLength(1);
+    }
+  });
+
+  it('Android goes straight to Google\'s card, with no question', async () => {
+    const f = setup({ platform: 'android', ask: true });
+    await f.finish(25);
+    expect(f.asked).toHaveLength(0);
+    expect(f.calls).toEqual(['requestReview']);
+  });
+});
+
+describe('feedback request', () => {
+  const info = { platform: 'ios', appVersion: '1.0 (3)', osVersion: 'iOS 18.1', deviceModel: 'iPhone15,2', locale: 'en-GB' };
+  it('creates one document with exactly the fields the rules allow, never an email', () => {
+    const req = buildRequest('Great game', info, 3.7, 'A'.repeat(20));
+    const w = req.body.writes[0];
+    expect(req.url).toBe(
+      `https://firestore.googleapis.com/v1/projects/harbour-tycoon/databases/(default)/documents:commit?key=${FEEDBACK_CONFIG.firebase.apiKeys.ios}`,
+    );
+    expect(w.update.name).toMatch(/\/documents\/feedback\/A{20}$/);
+    expect(Object.keys(w.update.fields).sort()).toEqual(
+      ['appVersion', 'deviceModel', 'gameId', 'levelReached', 'locale', 'message', 'osVersion', 'platform'],
+    );
+    expect(w.update.fields.levelReached).toEqual({ integerValue: '3' });
+    expect(w.update.fields.gameId).toEqual({ stringValue: 'harbour-tycoon' });
+    expect(w.currentDocument).toEqual({ exists: false });
+    expect(w.updateTransforms).toEqual([{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }]);
+  });
+  it('uses each platform\'s key, the iOS one on the website', () => {
+    const k = FEEDBACK_CONFIG.firebase.apiKeys;
+    expect(buildRequest('x', { ...info, platform: 'android' }, 1, 'id').url).toContain(k.android);
+    expect(buildRequest('x', { ...info, platform: 'web' }, 1, 'id').url).toContain(k.web);
+  });
+  it('document IDs are 20 alphanumerics', () => {
+    expect(autoId()).toMatch(/^[A-Za-z0-9]{20}$/);
   });
 });
 

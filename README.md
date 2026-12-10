@@ -444,6 +444,11 @@ npx cap open ios          # or: npx cap open android, then run from Xcode / Andr
   `project.pbxproj` (both configurations); Android `versionName` /
   `versionCode` in `android/app/build.gradle`. Build numbers must rise with
   every upload.
+- **Android release signing:** the Play upload key is
+  `android/harbour-tycoon-upload.jks` (alias `upload`), with its passwords in
+  `android/keystore.properties`. Both are git-ignored, so back them up
+  somewhere safe. `cd android && ./gradlew bundleRelease` writes a signed
+  `app/build/outputs/bundle/release/app-release.aab` for Play Console.
 
 ## Playing it on GitHub Pages
 

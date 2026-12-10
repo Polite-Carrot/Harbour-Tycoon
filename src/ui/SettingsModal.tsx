@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { setSoundPrefs, useSoundPrefs } from '../audio/sound';
 import { REMINDER_BLOCKED } from '../notifications/useReminders';
+import { REVIEW_COPY } from '../review/config';
 import { formatCount, formatDuration, formatMoney, formatNumber } from '../sim/format';
 import type { GameStats } from '../sim/stats';
 import { theme } from './theme';
@@ -14,6 +15,7 @@ interface Props {
   /** Play the first-time walkthrough again. */
   onReplayTutorial: () => void;
   onPrivacy: () => void;
+  onFeedback: () => void;
   /** The daily bonus reminder switch; the apps only. */
   reminder?: { on: boolean; busy: boolean; blocked: boolean; onToggle: () => void } | null;
 }
@@ -27,7 +29,7 @@ interface Props {
  * Modal — nested modals are unreliable on react-native-web, and this keeps the
  * destructive action on its own screen where nothing else is tappable.
  */
-export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutorial, onPrivacy, reminder }: Props) {
+export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutorial, onPrivacy, onFeedback, reminder }: Props) {
   const [confirming, setConfirming] = useState(false);
   const sound = useSoundPrefs();
 
@@ -117,6 +119,10 @@ export function SettingsModal({ visible, stats, onResume, onReset, onReplayTutor
                 {reminder?.blocked && <Text style={styles.reminderNote}>{REMINDER_BLOCKED}</Text>}
                 <Pressable style={styles.toggle} onPress={onPrivacy} accessibilityRole="button" accessibilityLabel="Privacy & Data">
                   <Text style={styles.toggleLabel}>🔒 Privacy & Data</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+                <Pressable style={styles.toggle} onPress={onFeedback} accessibilityRole="button" accessibilityLabel="Send feedback">
+                  <Text style={styles.toggleLabel}>{REVIEW_COPY.settingsRow}</Text>
                   <Text style={styles.chevron}>›</Text>
                 </Pressable>
               </View>

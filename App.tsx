@@ -39,6 +39,8 @@ import { useReminders } from './src/notifications/useReminders';
 import { setStatusBarIcons } from './src/native/systemBars';
 import { track } from './src/analytics/track';
 import { useReview } from './src/review/useReview';
+import { review } from './src/review/appReview';
+import { FeedbackModal, ReviewAsk } from './src/ui/ReviewModals';
 
 export default function App() {
   const {
@@ -139,6 +141,8 @@ export default function App() {
 
   // The stores' review pop-up (src/review): only once the harbour is calm,
   // with no window, card, ad or tutorial step over it.
+  const [askGames, setAskGames] = useState<number | null>(null);
+  const [feedbackFrom, setFeedbackFrom] = useState<'settings' | 'review' | null>(null);
   const adPlaying = !!ad.element || warpBusy || eventAdBusy || offlineAdBusy || labAdBusy;
   const calm =
     booted &&
@@ -148,13 +152,15 @@ export default function App() {
     !adPlaying &&
     !settingsOpen &&
     !privacyOpen &&
+    askGames === null &&
+    !feedbackFrom &&
     !officeOpen &&
     !empireOpen &&
     !researchOpen &&
     !managersOpen &&
     !dailyOpen &&
     !warpOpen;
-  useReview(state, calm, adPlaying || (booted && !!offlineReport));
+  useReview(state, calm, adPlaying || (booted && !!offlineReport), setAskGames);
 
   const view = useMemo(() => {
     if (!state) return null;
@@ -323,9 +329,30 @@ export default function App() {
           setSettingsOpen(false);
           setPrivacyOpen(true);
         }}
+        onFeedback={() => {
+          setSettingsOpen(false);
+          setFeedbackFrom('settings');
+        }}
         reminder={reminder.available ? { ...reminder, onToggle: () => void reminder.toggle() } : null}
       />
       <PrivacyDataModal privacy={privacy} visible={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      <ReviewAsk
+        games={askGames}
+        onAnswer={(enjoying) => {
+          setAskGames(null);
+          review.answer(enjoying);
+          if (enjoying === false) setFeedbackFrom('review');
+        }}
+      />
+      <FeedbackModal
+        from={feedbackFrom}
+        levelReached={state.ports.length}
+        onClose={() => {
+          // From Settings, closing goes back to Settings.
+          if (feedbackFrom === 'settings') setSettingsOpen(true);
+          setFeedbackFrom(null);
+        }}
+      />
 
       <HeadOfficeModal
         visible={officeOpen}

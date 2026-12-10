@@ -3,9 +3,10 @@ import { REVIEW_CONFIG, type ReviewConfig } from './config';
 /**
  * The stores' own rating pop-up: Apple's StoreKit sheet on iOS, Google Play's
  * in-app review card on Android, through @capacitor-community/in-app-review.
- * Nothing else: no question of ours before it, no stars, never the store page
- * (Apple guideline 5.6.1 and Google's In-App Review guidelines forbid all
- * three). The same rules as Color Match & Merge's js/review.js.
+ * On iOS our question, "Enjoying the game?", comes first: Yes calls Apple's
+ * sheet, Not really opens the private feedback form. Android goes straight to
+ * Google's card (Google forbids anything before it). No stars, never the store
+ * page. The same rules as Color Match & Merge's js/review.js.
  *
  * It is asked for once the harbour is calm again (no window, card, ad or
  * tutorial step open) after the player finished a milestone, when:
@@ -42,7 +43,7 @@ export interface ReviewDeps {
   storage: StorageLike;
   /** When the last ad finished (epoch ms), or 0. */
   lastAdAt: () => number;
-  track?: (name: string, params: Record<string, string>) => void;
+  track?: (name: string, params: Record<string, string | number | boolean>) => void;
   config?: ReviewConfig;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -95,6 +96,8 @@ export function createReview(deps: ReviewDeps) {
   let forcedOnce = false;
   let timer: unknown = null;
   let isCalm: () => boolean = () => false;
+  /** Shows "Enjoying the game?" (iOS); without it iOS goes straight to the sheet. */
+  let onAsk: ((games: number) => void) | null = null;
 
   const write = () => deps.storage.setItem(REVIEW_KEY, JSON.stringify(mem)).catch(() => undefined);
 
@@ -148,6 +151,17 @@ export function createReview(deps: ReviewDeps) {
     mem.lastAt = now();
     mem.requests += 1;
     await write();
+    if (deps.platform() === 'ios' && onAsk) {
+      onAsk(mem.finished);
+      deps.track?.('review_ask', { games: mem.finished });
+      return true;
+    }
+    return storeSheet();
+  }
+
+  async function storeSheet(): Promise<boolean> {
+    const plugin = deps.plugin();
+    if (!plugin) return false;
     deps.track?.('review_prompt', { action: 'requested' });
     try {
       await plugin.requestReview();
@@ -155,6 +169,12 @@ export function createReview(deps: ReviewDeps) {
     } catch {
       return false;
     }
+  }
+
+  /** The answer to "Enjoying the game?": Yes calls Apple's sheet; null is a dismissal, which still counts as asked. */
+  function answer(enjoying: boolean | null) {
+    deps.track?.('review_answer', enjoying === null ? { enjoying: 'dismissed' } : { enjoying });
+    if (enjoying) void storeSheet();
   }
 
   /** Call whenever the harbour may have become calm. Asks after calmDelayMs if it still is and nothing blocks. */
@@ -181,11 +201,13 @@ export function createReview(deps: ReviewDeps) {
 
   return {
     ready,
-    /** isCalm: true when the harbour shows with nothing over it. */
-    init(opts: { isCalm: () => boolean }) {
+    /** isCalm: true when the harbour shows with nothing over it. onAsk: show "Enjoying the game?" (iOS). */
+    init(opts: { isCalm: () => boolean; onAsk?: (games: number) => void }) {
       isCalm = opts.isCalm;
+      onAsk = opts.onAsk ?? null;
     },
     noteGameFinished,
+    answer,
     noteOtherCard,
     atCalm,
     /** Debug: why it would or would not ask now. */

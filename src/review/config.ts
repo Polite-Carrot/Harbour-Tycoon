@@ -31,3 +31,59 @@ export const REVIEW_CONFIG = {
 };
 
 export type ReviewConfig = typeof REVIEW_CONFIG;
+
+/**
+ * Settings → Send feedback, and iOS "Not really": a message written to
+ * Firestore's `feedback` collection (./feedback.ts). Nothing here is secret:
+ * the keys are the public client keys from GoogleService-Info.plist and
+ * google-services.json; firestore.rules is what protects the collection.
+ */
+export const FEEDBACK_CONFIG = {
+  gameName: 'Harbour Tycoon',
+  /** Written into every document, so one Firebase project could take feedback from several games. */
+  gameId: 'harbour-tycoon',
+  firebase: {
+    projectId: 'harbour-tycoon',
+    collection: 'feedback',
+    // No Firebase Web app yet, so the website uses the iOS key.
+    apiKeys: {
+      ios: 'AIzaSyAY9xeNg8lw6yVeu88zN5GE5A5nO2ZOl9M',
+      android: 'AIzaSyA-xcqw0wDwavLwAogkru1fMW542T1S6ww',
+      web: 'AIzaSyAY9xeNg8lw6yVeu88zN5GE5A5nO2ZOl9M',
+    },
+    baseUrl: 'https://firestore.googleapis.com',
+    timeoutMs: 15000,
+  },
+  /** firestore.rules enforces the same limit. */
+  maxLength: 1000,
+};
+
+export type FeedbackConfig = typeof FEEDBACK_CONFIG;
+
+/** Every player-facing word of the review question and the feedback form. */
+export const REVIEW_COPY = {
+  // iOS only: the question before Apple's review sheet. {games} = milestones reached.
+  askTitle: 'Enjoying the game?',
+  askLine: '{games} milestones reached. How is the harbour treating you?',
+  askYes: 'Yes',
+  askNo: 'Not really',
+  notReallyTitle: 'What could we do better?',
+  notReallyLine: 'This goes straight to us, not to the app store.',
+
+  settingsRow: '💬 Send feedback',
+
+  feedbackTitle: 'Send us feedback',
+  feedbackLine: 'Ideas, bugs, a port that takes too long? We read every message.',
+  messagePlaceholder: 'Tell us what you think…',
+  submit: 'Send',
+  sending: 'Sending…',
+  cancel: 'Cancel',
+
+  needMessage: 'Please write a few words first.',
+  sendFailed: 'That did not send. Check your connection and try again; your message is still here.',
+  offline: 'You seem to be offline. Your message is still here; try again when you are connected.',
+
+  thanksTitle: 'Thanks!',
+  thanksLine: 'Your feedback has been sent. It really helps.',
+  close: 'Close',
+};
